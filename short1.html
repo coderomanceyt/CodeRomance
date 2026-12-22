@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeRomance - Neon Laser Heart</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #020204;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-family: 'Segoe UI', sans-serif;
+    overflow: hidden;
+  }
+
+  /* Fits cleanly on laptop screens while keeping 9:16 ratio */
+  .short-frame {
+    height: 92vh;
+    aspect-ratio: 9 / 16;
+    background: #050508;
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 0 50px rgba(255, 20, 100, 0.3);
+    border: 1px solid rgba(255, 46, 99, 0.35);
+    position: relative;
+  }
+
+  /* TOP: Compact VS Code IDE (34%) */
+  .code-panel {
+    height: 34%;
+    background: #090b10;
+    font-family: 'Consolas', monospace;
+    font-size: 1.45vh;
+    line-height: 1.4;
+    display: flex;
+    flex-direction: column;
+    border-bottom: 1px solid rgba(255, 46, 99, 0.45);
+    z-index: 5;
+  }
+  .ide-header {
+    background: #06070a;
+    padding: 0.9vh 1.5vh;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .dots { display: flex; gap: 0.6vh; }
+  .dot { width: 1vh; height: 1vh; border-radius: 50%; }
+  .r { background: #ff5f56; } .y { background: #ffbd2e; } .g { background: #27c93f; }
+  .tab {
+    margin-left: 1.5vh;
+    color: #e2e8f0;
+    font-size: 1.2vh;
+    background: #090b10;
+    padding: 0.2vh 1vh;
+    border-top: 1px solid #ff2e63;
+  }
+  .code-body {
+    flex: 1;
+    padding: 1vh 1.5vh;
+    overflow: hidden;
+    color: #94a3b8;
+    white-space: pre-wrap;
+  }
+  .kw { color: #ff79c6; }
+  .fn { color: #50fa7b; }
+  .num { color: #bd93f9; }
+  .str { color: #f1fa8c; }
+  .cmt { color: #475569; font-style: italic; }
+  .cursor {
+    display: inline-block;
+    width: 0.7vh;
+    height: 1.5vh;
+    background: #ff2e63;
+    animation: blink 0.7s infinite;
+    vertical-align: middle;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* BOTTOM: High-Glow Laser Canvas (66%) */
+  .canvas-panel {
+    height: 66%;
+    position: relative;
+    background: #030306;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .overlay-text {
+    position: absolute;
+    bottom: 5.5vh;
+    width: 100%;
+    text-align: center;
+    pointer-events: none;
+    padding: 0 2vh;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 1.2s ease;
+  }
+  .overlay-text.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .line1 {
+    font-size: 1.7vh;
+    color: #38bdf8;
+    text-shadow: 0 0 12px rgba(56, 189, 248, 0.9);
+    margin-bottom: 0.5vh;
+  }
+  .line2 {
+    font-size: 2.2vh;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 0 0 20px rgba(255, 46, 99, 1);
+  }
+  .watermark {
+    position: absolute;
+    bottom: 1.5vh;
+    width: 100%;
+    text-align: center;
+    font-size: 1.1vh;
+    letter-spacing: 0.25vh;
+    color: rgba(255, 255, 255, 0.35);
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+
+<div class="short-frame">
+  <div class="code-panel">
+    <div class="ide-header">
+      <div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div>
+      <div class="tab">neon_heart.js</div>
+    </div>
+    <div class="code-body"><span id="code"></span><span class="cursor"></span></div>
+  </div>
+
+  <div class="canvas-panel">
+    <canvas id="c"></canvas>
+    <div class="overlay-text" id="dialogue">
+      <div class="line1">Har dhadkan ek equation hai...</div>
+      <div class="line2">aur uska solution sirf tum ho</div>
+    </div>
+    <div class="watermark">@CodeRomanceyt</div>
+  </div>
+</div>
+
+<script>
+  const codeLines = [
+    '<span class="cmt">// Additive Neon Heart Engine</span>',
+    '<span class="kw">const</span> sparks = <span class="num">2200</span>;',
+    '<span class="kw">function</span> <span class="fn">heart</span>(t) {',
+    '  <span class="kw">const</span> x = <span class="num">16</span> * Math.<span class="fn">pow</span>(Math.<span class="fn">sin</span>(t), <span class="num">3</span>);',
+    '  <span class="kw">const</span> y = <span class="num">13</span> * Math.<span class="fn">cos</span>(t) - <span class="num">5</span> * Math.<span class="fn">cos</span>(<span class="num">2</span>*t)',
+    '          - <span class="num">2</span> * Math.<span class="fn">cos</span>(<span class="num">3</span>*t) - Math.<span class="fn">cos</span>(<span class="num">4</span>*t);',
+    '  <span class="kw">return</span> { x, y };',
+    '}',
+    '<span class="fn">renderGlow</span>({ blend: <span class="str">"lighter"</span> });'
+  ];
+
+  const codeEl = document.getElementById('code');
+  const dialogueEl = document.getElementById('dialogue');
+  let lineIdx = 0;
+
+  function typeNext() {
+    if (lineIdx < codeLines.length) {
+      const div = document.createElement('div');
+      div.innerHTML = codeLines[lineIdx];
+      codeEl.appendChild(div);
+      lineIdx++;
+      if (lineIdx === 6) dialogueEl.classList.add('show');
+      setTimeout(typeNext, 450);
+    }
+  }
+  setTimeout(typeNext, 300);
+
+  // High-Definition Additive Neon Heart
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    canvas.width = canvas.offsetWidth * 2;
+    canvas.height = canvas.offsetHeight * 2;
+  }
+  resize();
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const COUNT = 220;
+  const trails = [];
+
+  for (let i = 0; i < COUNT; i++) {
+    trails.push({
+      t: Math.random() * Math.PI * 2,
+      speed: 0.012 + Math.random() * 0.02,
+      scale: 0.85 + Math.random() * 0.25,
+      size: 1.5 + Math.random() * 2.2,
+      hue: 325 + Math.random() * 40,
+      offset: (Math.random() - 0.5) * 0.6
+    });
+  }
+
+  let time = 0;
+
+  function draw() {
+    // Fade previous frame for silky laser trails
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(3, 3, 6, 0.14)';
+    ctx.fillRect(0, 0, W, H);
+
+    // Additive blending makes overlapping sparks glow bright neon!
+    ctx.globalCompositeOperation = 'lighter';
+
+    time += 0.03;
+    const pulse = 1 + Math.pow(Math.sin(time * 2.2), 6) * 0.12;
+    const baseScale = Math.min(W, H) * 0.022 * pulse;
+    const cx = W / 2;
+    const cy = H * 0.43;
+
+    for (let i = 0; i < COUNT; i++) {
+      const p = trails[i];
+      p.t += p.speed;
+
+      const t = p.t;
+      const hx = 16 * Math.pow(Math.sin(t), 3) * p.scale;
+      const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * p.scale;
+
+      const x = cx + hx * baseScale;
+      const y = cy + hy * baseScale;
+
+      ctx.beginPath();
+      ctx.arc(x, y, p.size, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${p.hue}, 100%, 60%, 0.85)`;
+      ctx.fill();
+    }
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+</script>
+
+</body>
+</html>
