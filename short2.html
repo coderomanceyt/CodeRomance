@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeRomance - Sword Clash Pro</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #040409;
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 1080px;
+            height: 1920px;
+            color: #fff;
+        }
+        .container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 110px 40px 140px;
+            background: radial-gradient(circle at center, #140c2b 0%, #040409 100%);
+        }
+        .header {
+            text-align: center;
+            z-index: 10;
+        }
+        .channel-name {
+            font-size: 40px;
+            color: #ff2a5f;
+            text-shadow: 0 0 20px rgba(255, 42, 95, 0.9);
+            font-weight: bold;
+            letter-spacing: 3px;
+            margin-bottom: 10px;
+        }
+        .code-tag {
+            font-size: 28px;
+            color: #00f0ff;
+            text-shadow: 0 0 12px rgba(0, 240, 255, 0.8);
+            background: rgba(0, 240, 255, 0.1);
+            padding: 6px 20px;
+            border-radius: 30px;
+            border: 1px solid rgba(0, 240, 255, 0.4);
+            display: inline-block;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 1080px;
+            height: 1920px;
+            z-index: 2;
+        }
+        .bottom-panel {
+            width: 92%;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .dialogue-box {
+            background: rgba(10, 10, 22, 0.88);
+            border: 2px solid #ff2a5f;
+            box-shadow: 0 0 30px rgba(255, 42, 95, 0.45), inset 0 0 15px rgba(255, 42, 95, 0.2);
+            border-radius: 20px;
+            padding: 32px 38px;
+            text-align: center;
+            min-height: 190px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .dialogue-text {
+            font-size: 40px;
+            font-weight: bold;
+            line-height: 1.45;
+            color: #ffffff;
+        }
+        .code-proof {
+            background: rgba(0, 0, 0, 0.75);
+            border: 1px solid rgba(0, 240, 255, 0.35);
+            border-radius: 12px;
+            padding: 14px 24px;
+            font-size: 22px;
+            color: #7df9ff;
+            text-align: left;
+            letter-spacing: 0.5px;
+        }
+        .cursor {
+            display: inline-block;
+            width: 4px;
+            height: 40px;
+            background-color: #ff2a5f;
+            animation: blink 0.7s infinite;
+            vertical-align: middle;
+            margin-left: 6px;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="channel-name">&lt; CodeRomance /&gt;</div>
+            <div class="code-tag">Pure HTML5 Canvas • No Video Editing</div>
+        </div>
+
+        <canvas id="gameCanvas" width="1080" height="1920"></canvas>
+
+        <div class="bottom-panel">
+            <div class="dialogue-box">
+                <div class="dialogue-text" id="typewriter"></div>
+            </div>
+            <div class="code-proof" id="codeLog">
+                &gt; engine.init(); // Ready to clash...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const codeLog = document.getElementById('codeLog');
+
+        // Typewriter Dialogue (Fast & Engaging)
+        const dialogueEl = document.getElementById('typewriter');
+        const dialogueLines = [
+            "Every time our swords clash...",
+            "A fire ignites inside my code. 🔥",
+            "In this battlefield of life...",
+            "You are my only victory. ❤️"
+        ];
+        let currentLineIdx = 0;
+        let charIdx = 0;
+        let currentText = "";
+
+        function typeText() {
+            if (currentLineIdx < dialogueLines.length) {
+                if (charIdx < dialogueLines[currentLineIdx].length) {
+                    currentText += dialogueLines[currentLineIdx].charAt(charIdx);
+                    dialogueEl.innerHTML = currentText + '<span class="cursor"></span>';
+                    charIdx++;
+                    setTimeout(typeText, 40);
+                } else {
+                    setTimeout(() => {
+                        currentLineIdx++;
+                        if (currentLineIdx < dialogueLines.length) {
+                            currentText = "";
+                            charIdx = 0;
+                            typeText();
+                        } else {
+                            dialogueEl.innerHTML = dialogueLines[dialogueLines.length - 1] + '<span class="cursor"></span>';
+                        }
+                    }, 2200);
+                }
+            }
+        }
+        typeText();
+
+        // Particle System for Fire & Sparks
+        class Particle {
+            constructor(x, y, vx, vy, color, size, life, isFire = true) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.size = size;
+                this.maxLife = life;
+                this.life = life;
+                this.isFire = isFire;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                if (this.isFire) {
+                    this.vy -= 0.18;
+                    this.vx += (Math.random() - 0.5) * 0.4;
+                    this.size *= 0.96;
+                } else {
+                    this.vy += 0.12; // gravity
+                    this.size *= 0.95;
+                }
+                this.life--;
+            }
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.life / this.maxLife);
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = this.isFire ? 18 : 10;
+                ctx.shadowColor = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        const particles = [];
+        let shakeMagnitude = 0;
+        let clashFlash = 0;
+        let clashCount = 0;
+
+        function createClashEffect(x, y) {
+            clashCount++;
+            shakeMagnitude = 28; // Screen Shake trigger
+            clashFlash = 10;
+            codeLog.innerText = `> onClash(#${clashCount}) -> spawnFire(70); screenShake(28);`;
+
+            // Big Fire Burst
+            for (let i = 0; i < 65; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2.5 + Math.random() * 9;
+                const vx = Math.cos(angle) * speed;
+                const vy = Math.sin(angle) * speed - 2;
+                const colors = ['#ff2200', '#ff5500', '#ff9900', '#ffee00', '#ffffff'];
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                particles.push(new Particle(x, y, vx, vy, color, 5 + Math.random() * 10, 32 + Math.random() * 25, true));
+            }
+            // High-speed Sparks
+            for (let i = 0; i < 40; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 6 + Math.random() * 14;
+                particles.push(new Particle(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed, '#ffea55', 2.5 + Math.random() * 3, 22 + Math.random() * 15, false));
+            }
+        }
+
+        // Sword Fighters Setup
+        const centerY = 930;
+        const p1 = { x: 260, y: centerY, state: 'dash', swordAngle: -Math.PI / 4 };
+        const p2 = { x: 820, y: centerY, state: 'dash', swordAngle: Math.PI + Math.PI / 4 };
+
+        // Fast Hook: Trigger first clash almost immediately (after 10 frames)
+        let attackTimer = 60;
+
+        function drawFighter(f, isP1) {
+            ctx.save();
+            ctx.translate(f.x, f.y);
+
+            // Ground glow
+            const grad = ctx.createRadialGradient(0, 160, 10, 0, 160, 130);
+            grad.addColorStop(0, isP1 ? 'rgba(0, 220, 255, 0.35)' : 'rgba(255, 42, 95, 0.35)');
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.ellipse(0, 160, 100, 28, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Head
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = isP1 ? '#00f0ff' : '#ff2a5f';
+            ctx.fillStyle = isP1 ? '#00d2ff' : '#ff2a5f';
+            ctx.beginPath();
+            ctx.arc(0, -90, 32, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Visor
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(isP1 ? 10 : -22, -98, 13, 10);
+
+            // Armor Body
+            ctx.strokeStyle = isP1 ? '#00f0ff' : '#ff2a5f';
+            ctx.lineWidth = 6;
+            ctx.fillStyle = '#0d0f1f';
+            ctx.beginPath();
+            ctx.moveTo(-26, -55);
+            ctx.lineTo(26, -55);
+            ctx.lineTo(16, 60);
+            ctx.lineTo(-16, 60);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Flowing Cape
+            ctx.fillStyle = isP1 ? 'rgba(0, 180, 255, 0.45)' : 'rgba(255, 42, 95, 0.45)';
+            ctx.beginPath();
+            ctx.moveTo(isP1 ? -22 : 22, -50);
+            ctx.bezierCurveTo(isP1 ? -85 : 85, -15, isP1 ? -95 : 95, 85, isP1 ? -70 : 70, 118);
+            ctx.lineTo(isP1 ? -20 : 20, 60);
+            ctx.closePath();
+            ctx.fill();
+
+            // Legs
+            ctx.strokeStyle = isP1 ? '#00f0ff' : '#ff2a5f';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(-10, 60);
+            ctx.lineTo(isP1 ? 18 : -18, 112);
+            ctx.lineTo(isP1 ? 28 : -28, 158);
+            ctx.moveTo(10, 60);
+            ctx.lineTo(isP1 ? -16 : 16, 116);
+            ctx.lineTo(isP1 ? -24 : 24, 158);
+            ctx.stroke();
+
+            // Sword Arm
+            ctx.save();
+            ctx.translate(isP1 ? 14 : -14, -20);
+            ctx.rotate(f.swordAngle);
+
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = '#bbb';
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(0, -25);
+            ctx.stroke();
+
+            ctx.strokeStyle = isP1 ? '#00f0ff' : '#ff2a5f';
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(-22, -25);
+            ctx.lineTo(22, -25);
+            ctx.stroke();
+
+            // Glowing Blade
+            ctx.shadowBlur = 28;
+            ctx.shadowColor = isP1 ? '#00f0ff' : '#ff2a5f';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(0, -25);
+            ctx.lineTo(0, -155);
+            ctx.stroke();
+
+            ctx.strokeStyle = isP1 ? 'rgba(0, 240, 255, 0.7)' : 'rgba(255, 42, 95, 0.7)';
+            ctx.lineWidth = 16;
+            ctx.beginPath();
+            ctx.moveTo(0, -28);
+            ctx.lineTo(0, -150);
+            ctx.stroke();
+
+            ctx.restore();
+            ctx.restore();
+        }
+
+        function update() {
+            attackTimer++;
+
+            // Faster clashes for better Shorts retention
+            if (attackTimer % 70 === 0) {
+                p1.state = 'dash';
+                p2.state = 'dash';
+            }
+
+            if (p1.state === 'dash') {
+                p1.x += 24;
+                p2.x -= 24;
+                p1.swordAngle = Math.PI / 3;
+                p2.swordAngle = -Math.PI / 3;
+
+                if (Math.abs(p1.x - p2.x) < 135) {
+                    p1.state = 'rebound';
+                    p2.state = 'rebound';
+                    createClashEffect((p1.x + p2.x) / 2, centerY - 55);
+                }
+            } else if (p1.state === 'rebound') {
+                p1.x -= 12;
+                p2.x += 12;
+                p1.swordAngle = -Math.PI / 5;
+                p2.swordAngle = Math.PI + Math.PI / 5;
+                if (p1.x <= 260) {
+                    p1.state = 'idle';
+                    p2.state = 'idle';
+                }
+            } else {
+                p1.x += (240 - p1.x) * 0.12;
+                p2.x += (840 - p2.x) * 0.12;
+                p1.swordAngle = -Math.PI / 4 + Math.sin(Date.now() * 0.006) * 0.1;
+                p2.swordAngle = Math.PI + Math.PI / 4 + Math.sin(Date.now() * 0.006 + 1) * 0.1;
+            }
+
+            // Reduce screen shake smoothly
+            if (shakeMagnitude > 0) {
+                shakeMagnitude *= 0.85;
+                if (shakeMagnitude < 0.5) shakeMagnitude = 0;
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            // Apply Screen Shake offset
+            if (shakeMagnitude > 0) {
+                const dx = (Math.random() - 0.5) * shakeMagnitude * 2;
+                const dy = (Math.random() - 0.5) * shakeMagnitude * 2;
+                ctx.translate(dx, dy);
+            }
+
+            // Arena Floor Line
+            ctx.strokeStyle = 'rgba(255, 42, 95, 0.25)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(-50, centerY + 160);
+            ctx.lineTo(1130, centerY + 160);
+            ctx.stroke();
+
+            particles.forEach(p => p.draw());
+            drawFighter(p1, true);
+            drawFighter(p2, false);
+
+            ctx.restore();
+
+            if (clashFlash > 0) {
+                ctx.fillStyle = `rgba(255, 210, 130, ${clashFlash / 12})`;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                clashFlash--;
+            }
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+        loop();
+    </script>
+</body>
+</html>
