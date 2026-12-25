@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Black Hole Studio 1080x1920 (Final)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #020205;
+    color: #fff;
+    font-family: 'Segoe UI', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    gap: 14px;
+  }
+  canvas {
+    width: 320px;
+    height: 568px;
+    border-radius: 14px;
+    box-shadow: 0 0 55px rgba(0, 190, 255, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #010104;
+    cursor: crosshair;
+  }
+  .controls { display: flex; gap: 10px; align-items: center; }
+  button {
+    background: linear-gradient(135deg, #00b4ff, #ff8c00);
+    color: #05050a;
+    border: none;
+    padding: 10px 22px;
+    font-size: 14px;
+    font-weight: bold;
+    border-radius: 99px;
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  button:hover { transform: scale(1.04); }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+  #status { font-size: 12px; color: #a5d6ff; }
+</style>
+</head>
+<body>
+
+  <!-- True 1080x1920 Full HD Vertical Canvas -->
+  <canvas id="stage" width="1080" height="1920"></canvas>
+
+  <div class="controls">
+    <button id="recBtn">🔴 Record & Download (1080p Final Short)</button>
+    <span id="status">1080×1920 Final Preview Active</span>
+  </div>
+
+<script>
+// === APNE YOUTUBE CHANNEL KA NAAM YAHAN BADLEIN ===
+const WATERMARK = "@CODEROMANCEYT"
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;   // 1080
+const H = canvas.height;  // 1920
+const SPLIT_Y = 550;
+const LOOP_DURATION = 10;
+const S = 1.5;
+
+// --- 1. COLORED CODE LINES (Pre-filled from Frame 1) ---
+const codeLines = [
+  [ {t:"// Infinite Loop: Code -> Black Hole", c:"#6e7681"} ],
+  [ {t:"if ", c:"#ff7b72"}, {t:"(t < ", c:"#e6edf3"}, {t:"2.5", c:"#79c0ff"}, {t:") ", c:"#e6edf3"}, {t:"pullMatrixCode", c:"#79c0ff"}, {t:"(-warp);", c:"#e6edf3"} ],
+  [ {t:"else if ", c:"#ff7b72"}, {t:"(t < ", c:"#e6edf3"}, {t:"2.7", c:"#79c0ff"}, {t:") ", c:"#e6edf3"}, {t:"silence", c:"#8b949e"}, {t:"();", c:"#e6edf3"} ],
+  [ {t:"else if ", c:"#ff7b72"}, {t:"(t < ", c:"#e6edf3"}, {t:"5.0", c:"#79c0ff"}, {t:") {", c:"#e6edf3"} ],
+  [ {t:"  ", c:"#e6edf3"}, {t:"expandHorizon", c:"#ffa657"}, {t:"();", c:"#e6edf3"} ],
+  [ {t:"  ", c:"#e6edf3"}, {t:"reverseGlitch", c:"#ff7b72"}, {t:"(faller);", c:"#e6edf3"} ],
+  [ {t:"} else if ", c:"#ff7b72"}, {t:"(t < ", c:"#e6edf3"}, {t:"9.0", c:"#79c0ff"}, {t:") ", c:"#e6edf3"}, {t:"fireJets", c:"#d2a8ff"}, {t:"(bass);", c:"#e6edf3"} ],
+  [ {t:"else ", c:"#ff7b72"}, {t:"seamlessLoop", c:"#7ee787"}, {t:"(t -> 0);", c:"#e6edf3"} ]
+];
+
+// --- 2. SCENE STATE & INTERACTIVE MOUSE GRAVITY ---
+const baseCx = W / 2;
+const baseCy = SPLIT_Y + (H - SPLIT_Y) / 2 - 20;
+let cx = baseCx;
+let cy = baseCy;
+let mouseOffsetX = 0;
+let mouseOffsetY = 0;
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (W / rect.width);
+  const my = (e.clientY - rect.top) * (H / rect.height);
+  if (my > SPLIT_Y) {
+    mouseOffsetX = (mx - baseCx) * 0.14;
+    mouseOffsetY = (my - baseCy) * 0.14;
+  }
+});
+canvas.addEventListener('mouseleave', () => { mouseOffsetX = 0; mouseOffsetY = 0; });
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (W / rect.width);
+  const my = (e.clientY - rect.top) * (H / rect.height);
+  if (my > SPLIT_Y) {
+    shockwaves.push({ x: mx, y: my, r: 15, alpha: 0.95, hue: currentHue, speed: 22, lw: 6 });
+  }
+});
+
+let cycleTime = 0;
+let lastFrameTime = performance.now();
+let bassPulse = 0;
+let shakeAmount = 0;
+let flashAlpha = 0;
+let currentHue = 198;
+let isRecording = false;
+let expandedOnce = false;
+
+const shockwaves = [];
+const eqBars = Array.from({ length: 56 }, () => 0.25);
+
+const diskParticles = Array.from({ length: 600 }, () => {
+  const r = (78 + Math.pow(Math.random(), 0.72) * 265) * S;
+  return {
+    r,
+    angle: Math.random() * Math.PI * 2,
+    speed: (0.055 * ((125 * S) / r)) + Math.random() * 0.008,
+    size: (Math.random() * 2.5 + 1) * S,
+    heat: Math.max(0, 1 - (r - 78 * S) / (265 * S)),
+    yOffset: (Math.random() - 0.5) * 14 * S
+  };
+});
+
+const codeGlyphs = ["0", "1", "sin", "cos", "π", "Δt", "{}", "=>", "dx", "01"];
+const matrixTokens = Array.from({ length: 60 }, () => ({
+  angle: Math.random() * Math.PI * 2,
+  r: (120 + Math.random() * 480) * S,
+  speed: (4.5 + Math.random() * 6) * S,
+  text: codeGlyphs[Math.floor(Math.random() * codeGlyphs.length)],
+  size: (13 + Math.random() * 11) * S,
+  hue: Math.random() > 0.3 ? 195 : 145
+}));
+
+const warpStars = Array.from({ length: 260 }, () => ({
+  x: (Math.random() - 0.5) * W * 2.2,
+  y: (Math.random() - 0.5) * (H - SPLIT_Y) * 2.2,
+  z: Math.random() * 900 + 40,
+  pz: 100,
+  hue: Math.random() > 0.4 ? 198 : 28
+}));
+
+const pushedStars = Array.from({ length: 130 }, () => ({
+  angle: Math.random() * Math.PI * 2,
+  r: (80 + Math.random() * 480) * S,
+  speed: (1.8 + Math.random() * 2.4) * S,
+  size: (Math.random() * 2.2 + 0.6) * S
+}));
+
+function triggerBeat(intensity = 1.0) {
+  bassPulse = Math.max(bassPulse, intensity);
+  shakeAmount = Math.max(shakeAmount, 10 * S * intensity);
+  shockwaves.push({ x: cx, y: cy, r: 68 * S, alpha: 0.9, hue: currentHue, speed: (12 + intensity * 6) * S, lw: 4 * S });
+  eqBars.forEach((_, i) => {
+    eqBars[i] = Math.min(1.2, 0.35 + Math.random() * 0.85 * intensity);
+  });
+}
+
+let previewBeatTimer = 0;
+
+function drawTopEditor(glitchAmt) {
+  ctx.save();
+  if (glitchAmt > 0.05) {
+    ctx.translate((Math.random() - 0.5) * glitchAmt * 18 * S, (Math.random() - 0.5) * glitchAmt * 6 * S);
+  }
+
+  ctx.fillStyle = "#06080d";
+  ctx.fillRect(0, 0, W, SPLIT_Y);
+
+  // Header bar
+  ctx.fillStyle = "#0c1017";
+  ctx.fillRect(0, 0, W, 62);
+  ctx.fillStyle = "#ff5f56"; ctx.beginPath(); ctx.arc(40, 31, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffbd2e"; ctx.beginPath(); ctx.arc(76, 31, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#27c93f"; ctx.beginPath(); ctx.arc(112, 31, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#8b949e";
+  ctx.font = "24px 'Fira Code', Consolas, monospace";
+  ctx.fillText("bh.js", 156, 39);
+
+  // Subtle Channel Watermark on the right side of the header
+  ctx.fillStyle = "rgba(230, 237, 243, 0.38)";
+  ctx.font = "22px 'Fira Code', Consolas, monospace";
+  ctx.textAlign = "right";
+  ctx.fillText(WATERMARK, W - 36, 39);
+  ctx.textAlign = "left";
+
+  // Reactive Border Divider
+  const divHue = cycleTime < 2.5 || cycleTime >= 9.0 ? 198 : (cycleTime < 2.7 ? 0 : currentHue);
+  ctx.fillStyle = cycleTime >= 2.5 && cycleTime < 2.7
+    ? "rgba(255,255,255,0.2)"
+    : `hsla(${divHue}, 100%, ${55 + bassPulse * 25 + flashAlpha * 35}%, 0.95)`;
+  ctx.fillRect(0, SPLIT_Y - 4, W, 5);
+
+  let activeLine = 1;
+  let glowHue = 198;
+  if (cycleTime >= 2.5 && cycleTime < 2.7) { activeLine = 2; glowHue = 0; }
+  else if (cycleTime >= 2.7 && cycleTime < 5.0) { activeLine = 5; glowHue = 28; }
+  else if (cycleTime >= 5.0 && cycleTime < 9.0) { activeLine = 6; glowHue = currentHue; }
+  else if (cycleTime >= 9.0) { activeLine = 7; glowHue = 145; }
+
+  ctx.font = "33px 'Fira Code', Consolas, monospace";
+  let y = 124;
+
+  for (let li = 0; li < codeLines.length; li++) {
+    const line = codeLines[li];
+    const isActive = (li === activeLine);
+
+    if (isActive) {
+      ctx.fillStyle = `hsla(${glowHue}, 100%, 58%, ${0.18 + bassPulse * 0.22 + glitchAmt * 0.2})`;
+      ctx.fillRect(0, y - 34, W, 48);
+      ctx.fillStyle = `hsl(${glowHue}, 100%, 68%)`;
+      ctx.fillRect(0, y - 34, 7, 48);
+    }
+
+    ctx.fillStyle = isActive ? "#e6edf3" : "#484f58";
+    ctx.textAlign = "right";
+    ctx.fillText(String(li + 1), 64, y);
+    ctx.textAlign = "left";
+
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    ctx.fillRect(82, y - 34, 2, 48);
+
+    let x = 104;
+    ctx.globalAlpha = isActive ? 1.0 : 0.72;
+    for (let tok of line) {
+      if (glitchAmt > 0.15) {
+        ctx.fillStyle = `rgba(255, 40, 80, ${0.65 * glitchAmt})`;
+        ctx.fillText(tok.t, x - glitchAmt * 8, y);
+        ctx.fillStyle = `rgba(40, 220, 255, ${0.65 * glitchAmt})`;
+        ctx.fillText(tok.t, x + glitchAmt * 8, y);
+      }
+      ctx.fillStyle = tok.c;
+      ctx.fillText(tok.t, x, y);
+      x += ctx.measureText(tok.t).width;
+    }
+    ctx.globalAlpha = 1.0;
+    y += 52;
+  }
+
+  if (glitchAmt > 0.1) {
+    ctx.fillStyle = `rgba(255,255,255,${0.08 * glitchAmt})`;
+    for (let sy = 0; sy < SPLIT_Y; sy += 8) ctx.fillRect(0, sy, W, 2);
+  }
+  ctx.restore();
+}
+
+function drawRelativisticJets(scaleFactor) {
+  const jetWidth = (24 + bassPulse * 40) * S * scaleFactor;
+  const jetGradTop = ctx.createLinearGradient(cx, cy, cx, SPLIT_Y);
+  jetGradTop.addColorStop(0, `hsla(${currentHue + 28}, 100%, 92%, ${0.72 + bassPulse * 0.25})`);
+  jetGradTop.addColorStop(0.3, `hsla(${currentHue + 8}, 100%, 60%, ${0.38 + bassPulse * 0.28})`);
+  jetGradTop.addColorStop(1, "transparent");
+
+  ctx.save();
+  ctx.fillStyle = jetGradTop;
+  ctx.beginPath();
+  ctx.moveTo(cx - jetWidth * 0.22, cy);
+  ctx.lineTo(cx - jetWidth * 1.35, SPLIT_Y);
+  ctx.lineTo(cx + jetWidth * 1.35, SPLIT_Y);
+  ctx.lineTo(cx + jetWidth * 0.22, cy);
+  ctx.closePath();
+  ctx.fill();
+
+  const jetGradBot = ctx.createLinearGradient(cx, cy, cx, H);
+  jetGradBot.addColorStop(0, `hsla(${currentHue + 28}, 100%, 92%, ${0.72 + bassPulse * 0.25})`);
+  jetGradBot.addColorStop(0.3, `hsla(${currentHue + 8}, 100%, 60%, ${0.38 + bassPulse * 0.28})`);
+  jetGradBot.addColorStop(1, "transparent");
+
+  ctx.fillStyle = jetGradBot;
+  ctx.beginPath();
+  ctx.moveTo(cx - jetWidth * 0.22, cy);
+  ctx.lineTo(cx - jetWidth * 1.35, H);
+  ctx.lineTo(cx + jetWidth * 1.35, H);
+  ctx.lineTo(cx + jetWidth * 0.22, cy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawReverseWormhole() {
+  const progress = Math.min(1, cycleTime / 2.5);
+  const speed = 38 + Math.sin(progress * Math.PI) * 52;
+
+  ctx.fillStyle = "rgba(2, 4, 14, 0.32)";
+  ctx.fillRect(0, SPLIT_Y, W, H - SPLIT_Y);
+
+  const coreR = Math.max(8, (1 - progress) * 200 + 20) * S;
+  const exitGlow = ctx.createRadialGradient(cx, cy, 4 * S, cx, cy, coreR + 120 * S);
+  exitGlow.addColorStop(0, `rgba(255, 255, 255, ${0.85 * (0.6 + progress * 0.4)})`);
+  exitGlow.addColorStop(0.35, `hsla(198, 100%, 65%, 0.55)`);
+  exitGlow.addColorStop(1, "transparent");
+  ctx.fillStyle = exitGlow;
+  ctx.beginPath(); ctx.arc(cx, cy, coreR + 120 * S, 0, Math.PI * 2); ctx.fill();
+
+  warpStars.forEach(s => {
+    s.pz = s.z;
+    s.z += speed;
+    if (s.z >= 960) {
+      s.z = 25; s.pz = 25;
+      s.x = (Math.random() - 0.5) * W * 2.2;
+      s.y = (Math.random() - 0.5) * (H - SPLIT_Y) * 2.2;
+    }
+    const sx = cx + (s.x / s.z) * 330;
+    const sy = cy + (s.y / s.z) * 330;
+    const px = cx + (s.x / s.pz) * 330;
+    const py = cy + (s.y / s.pz) * 330;
+    ctx.strokeStyle = `hsla(${s.hue}, 100%, 78%, ${Math.min(1, 1 - s.z / 960)})`;
+    ctx.lineWidth = Math.max(1.8, (1 - s.z / 960) * 5.5 * S);
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(sx, sy); ctx.stroke();
+  });
+
+  matrixTokens.forEach(mt => {
+    mt.r -= mt.speed * (1 + progress * 1.4);
+    mt.angle += 0.02;
+    if (mt.r < 18 * S) {
+      mt.r = (480 + Math.random() * 120) * S;
+      mt.angle = Math.random() * Math.PI * 2;
+    }
+    const mx = cx + Math.cos(mt.angle) * mt.r;
+    const my = cy + Math.sin(mt.angle) * mt.r;
+    const alpha = Math.min(0.9, mt.r / (240 * S));
+    ctx.fillStyle = `hsla(${mt.hue}, 100%, 75%, ${alpha})`;
+    ctx.font = `bold ${Math.max(12, mt.size * (mt.r / (320 * S)))}px 'Fira Code', monospace`;
+    ctx.fillText(mt.text, mx, my);
+  });
+
+  for (let i = 0; i < 6; i++) {
+    const ringZ = 1 - (((cycleTime * 3.5 + i * 0.5) % 3) / 3);
+    const r = Math.pow(ringZ, 2.2) * 540 * S;
+    ctx.strokeStyle = `hsla(198, 100%, 72%, ${(1 - ringZ) * 0.45})`;
+    ctx.lineWidth = (2 + (1 - ringZ) * 4) * S;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+
+function drawVignette() {
+  const vg = ctx.createRadialGradient(cx, cy, 260, cx, cy, 860);
+  vg.addColorStop(0, "transparent");
+  vg.addColorStop(1, "rgba(0, 0, 0, 0.72)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, SPLIT_Y, W, H - SPLIT_Y);
+}
+
+function drawScene(glitchAmt) {
+  cx += (baseCx + mouseOffsetX - cx) * 0.08;
+  cy += (baseCy + mouseOffsetY - cy) * 0.08;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, SPLIT_Y, W, H - SPLIT_Y);
+  ctx.clip();
+
+  if (cycleTime >= 2.5 && cycleTime < 2.7) {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, SPLIT_Y, W, H - SPLIT_Y);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(cx, cy, (5 + Math.random() * 2) * S, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  ctx.translate((Math.random() - 0.5) * shakeAmount, (Math.random() - 0.5) * shakeAmount);
+
+  if (cycleTime < 2.5) {
+    drawReverseWormhole();
+  } else {
+    if (!expandedOnce) {
+      expandedOnce = true;
+      flashAlpha = 1.0;
+      shakeAmount = 32 * S;
+    }
+
+    ctx.fillStyle = "rgba(1, 1, 5, 0.26)";
+    ctx.fillRect(0, SPLIT_Y, W, H - SPLIT_Y);
+
+    const targetHue = (cycleTime >= 5.0 && cycleTime < 9.0) ? 28 : 198;
+    currentHue += (targetHue - currentHue) * 0.045;
+
+    let scaleFactor = 1;
+    let loopZoomAlpha = 0;
+
+    if (cycleTime >= 2.7 && cycleTime < 5.0) {
+      const p = (cycleTime - 2.7) / 2.3;
+      scaleFactor = 0.28 + p * 0.72;
+      shakeAmount = Math.max(shakeAmount, (1 - p) * 18 * S);
+    } else if (cycleTime >= 9.0) {
+      const lp = (cycleTime - 9.0) / 1.0;
+      scaleFactor = 1 + Math.pow(lp, 2.2) * 3.8;
+      loopZoomAlpha = Math.pow(lp, 2);
+    }
+
+    pushedStars.forEach(s => {
+      const isExpanding = cycleTime < 5.0;
+      const oldR = s.r;
+      s.r += s.speed * (isExpanding ? 7.5 : (cycleTime >= 9.0 ? 11 : (1 + bassPulse * 2.2)));
+      s.angle -= 0.008 * ((200 * S) / Math.max(s.r, 60 * S));
+      if (s.r > 580 * S) { s.r = (45 + Math.random() * 40) * S; s.angle = Math.random() * Math.PI * 2; return; }
+      ctx.strokeStyle = `hsla(${isExpanding ? 42 : currentHue + 16}, 95%, 85%, ${Math.min(0.9, (1 - s.r / (590 * S)) + 0.3)})`;
+      ctx.lineWidth = s.size * (isExpanding ? 1.4 : 1);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(s.angle) * s.r, cy + Math.sin(s.angle) * s.r);
+      ctx.lineTo(cx + Math.cos(s.angle + 0.015) * (oldR - bassPulse * 14 * S), cy + Math.sin(s.angle + 0.015) * (oldR - bassPulse * 14 * S));
+      ctx.stroke();
+    });
+
+    drawRelativisticJets(Math.min(2, scaleFactor));
+
+    const horizonR = (74 + bassPulse * 15) * S * scaleFactor;
+    const glowR = (340 + bassPulse * 75) * S * scaleFactor;
+
+    const glow = ctx.createRadialGradient(cx, cy, horizonR * 0.8, cx, cy, glowR);
+    glow.addColorStop(0, `hsla(${currentHue + 16}, 100%, 72%, 0.92)`);
+    glow.addColorStop(0.24, `hsla(${currentHue}, 100%, 52%, 0.52)`);
+    glow.addColorStop(1, "transparent");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, cy, glowR, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = `hsla(${currentHue + 20}, 100%, 80%, ${0.42 + bassPulse * 0.35})`;
+    ctx.lineWidth = (5 + bassPulse * 4) * S * scaleFactor;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, horizonR * 1.16, horizonR * 1.38, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const diskTilt = 0.27;
+    diskParticles.forEach(p => {
+      p.angle -= p.speed * (cycleTime < 5.0 ? 3.0 : (1 + bassPulse * 1.6));
+      const pr = (p.r + bassPulse * 26 * S) * scaleFactor;
+      if (Math.sin(p.angle) < 0) {
+        ctx.fillStyle = `hsla(${currentHue + p.heat * 26}, 100%, ${50 + p.heat * 40}%, 0.85)`;
+        ctx.beginPath(); ctx.arc(cx + Math.cos(p.angle) * pr, cy + Math.sin(p.angle) * pr * diskTilt + p.yOffset * scaleFactor, p.size + bassPulse * S, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+
+    const eqRx = horizonR + 145 * S * scaleFactor;
+    const eqRy = eqRx * diskTilt;
+    for (let i = 0; i < eqBars.length; i++) {
+      eqBars[i] *= 0.87;
+      const barH = (eqBars[i] * 58 + 6) * S * Math.min(1.5, scaleFactor);
+      const angle = (i / eqBars.length) * Math.PI * 2 - cycleTime * 0.45;
+      const bx = cx + Math.cos(angle) * eqRx;
+      const by = cy + Math.sin(angle) * eqRy;
+      const tx = cx + Math.cos(angle) * (eqRx + barH);
+      const ty = cy + Math.sin(angle) * (eqRy + barH * 0.55);
+
+      ctx.strokeStyle = `hsla(${currentHue + 28}, 100%, 82%, ${Math.sin(angle) >= 0 ? 0.85 : 0.35})`;
+      ctx.lineWidth = 3.2 * S;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = cycleTime < 3.2 ? "#ffffff" : "#000000";
+    ctx.beginPath(); ctx.arc(cx, cy, horizonR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `hsla(${currentHue + 30}, 100%, 92%, 0.95)`;
+    ctx.lineWidth = (3.5 + bassPulse * 2.5) * S;
+    ctx.beginPath(); ctx.arc(cx, cy, horizonR + 1.5 * S, 0, Math.PI * 2); ctx.stroke();
+
+    diskParticles.forEach(p => {
+      const pr = (p.r + bassPulse * 26 * S) * scaleFactor;
+      if (Math.sin(p.angle) >= 0) {
+        ctx.fillStyle = `hsla(${currentHue + p.heat * 28}, 100%, ${55 + p.heat * 40}%, 0.92)`;
+        ctx.beginPath(); ctx.arc(cx + Math.cos(p.angle) * pr, cy + Math.sin(p.angle) * pr * diskTilt + p.yOffset * scaleFactor, p.size + (0.5 + bassPulse * 1.2) * S, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.r += sw.speed;
+      sw.alpha -= 0.028;
+      if (sw.alpha <= 0) { shockwaves.splice(i, 1); continue; }
+      ctx.strokeStyle = `hsla(${sw.hue}, 100%, 78%, ${sw.alpha})`;
+      ctx.lineWidth = sw.lw * sw.alpha + 1;
+      ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    if (glitchAmt > 0.25) {
+      for (let g = 0; g < 5; g++) {
+        const gy = SPLIT_Y + Math.random() * (H - SPLIT_Y - 24 * S);
+        const gh = (6 + Math.random() * 18) * S;
+        const shift = (Math.random() - 0.5) * 32 * S * glitchAmt;
+        ctx.fillStyle = g % 2 === 0
+          ? `rgba(255, 30, 80, ${0.22 * glitchAmt})`
+          : `rgba(30, 220, 255, ${0.22 * glitchAmt})`;
+        ctx.fillRect(shift, gy, W, gh);
+      }
+    }
+
+    if (loopZoomAlpha > 0.01) {
+      ctx.fillStyle = `rgba(180, 235, 255, ${loopZoomAlpha * 0.85})`;
+      ctx.fillRect(0, SPLIT_Y, W, H - SPLIT_Y);
+    }
+  }
+
+  drawVignette();
+
+  if (flashAlpha > 0.01) {
+    ctx.fillStyle = `rgba(235, 248, 255, ${flashAlpha})`;
+    ctx.fillRect(0, SPLIT_Y, W, H - SPLIT_Y);
+    flashAlpha *= 0.89;
+  }
+
+  ctx.restore();
+
+  // SAFE-ZONE HUD
+  let label = "◀ CODE -> WORMHOLE";
+  if (cycleTime >= 2.5 && cycleTime < 2.7) label = "...";
+  else if (cycleTime >= 2.7 && cycleTime < 5.0) label = "⚠ REVERSING GLITCH";
+  else if (cycleTime >= 5.0 && cycleTime < 9.0) label = "● RELATIVISTIC JETS";
+  else if (cycleTime >= 9.0) label = "∞ SEAMLESS LOOP";
+
+  const hudY = SPLIT_Y + 26;
+  ctx.fillStyle = "rgba(6, 10, 18, 0.78)";
+  ctx.strokeStyle = `hsla(${cycleTime < 2.5 || cycleTime >= 9.0 ? 198 : currentHue}, 95%, 65%, 0.55)`;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(30, hudY, 370, 52, 26); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(W - 210, hudY, 180, 52, 26); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 23px 'Fira Code', monospace";
+  ctx.fillText(label, 54, hudY + 34);
+  ctx.fillText(`${cycleTime.toFixed(1)}s / 10s`, W - 186, hudY + 34);
+
+  if (cycleTime < 2.0) {
+    const a = cycleTime < 1.5 ? 1 : (2.0 - cycleTime) / 0.5;
+    ctx.fillStyle = `rgba(4, 6, 14, ${0.85 * a})`;
+    ctx.beginPath(); ctx.roundRect(W / 2 - 205, SPLIT_Y + 104, 410, 62, 31); ctx.fill();
+    ctx.strokeStyle = `rgba(0, 198, 255, ${0.9 * a})`;
+    ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = `rgba(235, 250, 255, ${a})`;
+    ctx.font = "bold 28px 'Fira Code', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("WAIT FOR 2.7s ⚡", W / 2, SPLIT_Y + 145);
+    ctx.textAlign = "left";
+  }
+}
+
+function animate(now) {
+  const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+  lastFrameTime = now;
+
+  cycleTime += dt;
+  if (cycleTime >= LOOP_DURATION) {
+    cycleTime = 0;
+    expandedOnce = false;
+    flashAlpha = 0.7;
+  }
+
+  if (!isRecording && cycleTime >= 2.7 && cycleTime < 9.0) {
+    previewBeatTimer += dt;
+    const interval = cycleTime < 5.0 ? 0.28 : 0.55;
+    if (previewBeatTimer >= interval) {
+      previewBeatTimer = 0;
+      triggerBeat(cycleTime < 5.0 ? 1.15 : 0.95);
+    }
+  }
+
+  const glitchAmt = (cycleTime >= 2.7 && cycleTime < 5.0)
+    ? Math.pow(1 - (cycleTime - 2.7) / 2.3, 1.1)
+    : 0;
+
+  bassPulse *= 0.87;
+  shakeAmount *= 0.84;
+
+  drawTopEditor(glitchAmt);
+  drawScene(glitchAmt);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+// --- 3. BOOSTED REVERSE AUDIO (master gain = 0.85) ---
+function createReverseAudio() {
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const dest = audioCtx.createMediaStreamDestination();
+  const master = audioCtx.createGain();
+  master.gain.value = 0.85; // Boosted for punchier phone speakers
+  master.connect(dest);
+  master.connect(audioCtx.destination);
+
+  const timers = [];
+
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 2.5, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buf;
+
+  const nf = audioCtx.createBiquadFilter();
+  nf.type = 'bandpass';
+  nf.frequency.setValueAtTime(180, audioCtx.currentTime);
+  nf.frequency.exponentialRampToValueAtTime(2200, audioCtx.currentTime + 2.45);
+
+  const ng = audioCtx.createGain();
+  ng.gain.setValueAtTime(0.08, audioCtx.currentTime);
+  ng.gain.exponentialRampToValueAtTime(0.55, audioCtx.currentTime + 2.42);
+  ng.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + 2.5);
+
+  noise.connect(nf);
+  nf.connect(ng);
+  ng.connect(master);
+  noise.start();
+
+  timers.push(setTimeout(() => {
+    const now = audioCtx.currentTime;
+    const boom = audioCtx.createOscillator();
+    const bg = audioCtx.createGain();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(175, now);
+    boom.frequency.exponentialRampToValueAtTime(24, now + 1.8);
+    bg.gain.setValueAtTime(1.0, now);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + 2.2);
+    boom.connect(bg); bg.connect(master);
+    boom.start(now); boom.stop(now + 2.3);
+
+    const faller = audioCtx.createOscillator();
+    const fFilter = audioCtx.createBiquadFilter();
+    const fGain = audioCtx.createGain();
+    faller.type = 'sawtooth';
+    fFilter.type = 'bandpass';
+    fFilter.frequency.setValueAtTime(2400, now);
+    fFilter.frequency.exponentialRampToValueAtTime(160, now + 2.2);
+    faller.frequency.setValueAtTime(660, now);
+    faller.frequency.exponentialRampToValueAtTime(80, now + 2.2);
+    fGain.gain.setValueAtTime(0.38, now);
+    fGain.gain.exponentialRampToValueAtTime(0.001, now + 2.25);
+    faller.connect(fFilter); fFilter.connect(fGain); fGain.connect(master);
+    faller.start(now); faller.stop(now + 2.3);
+  }, 2700));
+
+  timers.push(setTimeout(() => {
+    const now = audioCtx.currentTime;
+    const loopRiser = audioCtx.createOscillator();
+    const lg = audioCtx.createGain();
+    loopRiser.type = 'sine';
+    loopRiser.frequency.setValueAtTime(120, now);
+    loopRiser.frequency.exponentialRampToValueAtTime(620, now + 0.95);
+    lg.gain.setValueAtTime(0.05, now);
+    lg.gain.exponentialRampToValueAtTime(0.45, now + 0.95);
+    loopRiser.connect(lg); lg.connect(master);
+    loopRiser.start(now); loopRiser.stop(now + 1.0);
+  }, 9000));
+
+  const drone = audioCtx.createOscillator();
+  const dFilter = audioCtx.createBiquadFilter();
+  const dGain = audioCtx.createGain();
+  drone.type = 'sawtooth';
+  drone.frequency.value = 41.2;
+  dFilter.type = 'lowpass';
+  dFilter.frequency.value = 115;
+  dGain.gain.setValueAtTime(0.0, audioCtx.currentTime);
+  dGain.gain.setValueAtTime(0.0, audioCtx.currentTime + 2.7);
+  dGain.gain.linearRampToValueAtTime(0.24, audioCtx.currentTime + 3.0);
+  drone.connect(dFilter); dFilter.connect(dGain); dGain.connect(master);
+  drone.start();
+
+  const hitTimes = [2.8, 2.94, 3.1, 3.28, 3.5, 3.74, 4.0, 4.3, 4.65, 5.05, 5.6, 6.15, 6.7, 7.25, 7.8, 8.35, 8.85];
+  hitTimes.forEach(t => {
+    timers.push(setTimeout(() => {
+      const now = audioCtx.currentTime;
+      triggerBeat(t < 5.0 ? 1.15 : 0.95);
+      const kick = audioCtx.createOscillator();
+      const kg = audioCtx.createGain();
+      kick.type = 'sine';
+      kick.frequency.setValueAtTime(t < 5.0 ? 160 : 135, now);
+      kick.frequency.exponentialRampToValueAtTime(30, now + 0.24);
+      kg.gain.setValueAtTime(0.92, now);
+      kg.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      kick.connect(kg); kg.connect(master);
+      kick.start(now); kick.stop(now + 0.36);
+    }, t * 1000));
+  });
+
+  return {
+    stream: dest.stream,
+    stop: () => {
+      timers.forEach(t => clearTimeout(t));
+      drone.stop();
+      audioCtx.close();
+    }
+  };
+}
+
+// --- 4. 1080p HIGH-BITRATE (8 Mbps) VIDEO RECORDER ---
+const recBtn = document.getElementById('recBtn');
+const statusEl = document.getElementById('status');
+
+recBtn.addEventListener('click', () => {
+  cycleTime = 0;
+  expandedOnce = false;
+  isRecording = true;
+  recBtn.disabled = true;
+
+  const canvasStream = canvas.captureStream(60);
+  const audioObj = createReverseAudio();
+  const combined = new MediaStream([
+    ...canvasStream.getVideoTracks(),
+    ...audioObj.stream.getAudioTracks()
+  ]);
+
+  const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+    ? 'video/webm;codecs=vp9,opus'
+    : 'video/webm';
+
+  const recorder = new MediaRecorder(combined, {
+    mimeType,
+    videoBitsPerSecond: 8_000_000
+  });
+
+  const chunks = [];
+  recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+  recorder.onstop = () => {
+    audioObj.stop();
+    isRecording = false;
+    const blob = new Blob(chunks, { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'black_hole_studio_1080p.webm';
+    a.click();
+    URL.revokeObjectURL(url);
+    recBtn.disabled = false;
+    statusEl.textContent = "✅ Saved (black_hole_studio_1080p.webm)!";
+  };
+
+  recorder.start();
+  let sec = LOOP_DURATION;
+  statusEl.textContent = `Recording 1080p... ${sec}s left`;
+  const countdown = setInterval(() => {
+    sec--;
+    if (sec > 0) statusEl.textContent = `Recording 1080p... ${sec}s left`;
+    else { clearInterval(countdown); recorder.stop(); }
+  }, 1000);
+});
+</script>
+</body>
+</html>
